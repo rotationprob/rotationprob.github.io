@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Below the Beam: low-level rotation in radar holes</title>
+<meta name="description" content="Chances of strong rotation near the ground, live and for past storms since 2018, estimated from distant radars. A research model, not an official warning.">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Map of storms and radar"></div>
+
+<header class="bar">
+  <h1>Below the Beam</h1>
+  <div class="modes" role="group" aria-label="Live or archive">
+    <button id="live" aria-pressed="true">Live</button>
+    <button id="past" aria-pressed="false">Archive</button>
+  </div>
+  <p id="status" role="status"></p>
+  <a href="model.html">The model</a>
+</header>
+
+<section class="panel list" aria-label="Storms">
+  <div class="when" id="when" hidden>
+    <button id="before" aria-label="Day before">&#8249;</button>
+    <button id="date" aria-expanded="false" aria-controls="calendar"></button>
+    <button id="after" aria-label="Day after">&#8250;</button>
+  </div>
+  <div id="calendar" hidden></div>
+  <div class="ask">
+    <h2 id="asktext">Chance of rotation near the ground</h2>
+    <div class="speeds" role="group" aria-label="What to show">
+      <button data-ask="v10">20 kt</button>
+      <button data-ask="v15.4" title="Speed tied to a tornado warning in NWS training">30 kt</button>
+      <button data-ask="v20.6">40 kt</button>
+      <button data-ask="v25.7">50 kt</button>
+      <button data-ask="tor">Tornado</button>
+    </div>
+  </div>
+  <ol id="storms"></ol>
+  <p id="empty" hidden></p>
+</section>
+
+<section class="panel detail" id="detail" aria-label="Storm details" hidden></section>
+
+<footer class="bar foot">
+  <button id="play" aria-label="Play radar loop">Play</button>
+  <div class="slide"><svg id="marks" aria-hidden="true" hidden></svg><input id="time" type="range" min="0" max="5" value="5" aria-label="Time"></div>
+  <output id="clock"></output>
+  <div class="layers" role="group" aria-label="Map layers">
+    <label><input type="checkbox" data-layer="radar" checked> <span id="echo">Radar</span></label>
+    <label><input type="checkbox" data-layer="warnings" checked> Warnings</label>
+    <label><input type="checkbox" data-layer="holes" checked> Radar holes</label>
+    <label id="tracks" hidden><input type="checkbox" data-layer="tornadoes"> Tornado tracks</label>
+  </div>
+  <p class="care">Research model, not a warning. For warnings: <a href="https://www.weather.gov">weather.gov</a>.</p>
+</footer>
+<script src="vendor/leaflet.js"></script>
+<script src="live.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

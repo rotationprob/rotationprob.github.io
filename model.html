@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The model: Below the Beam</title>
+<meta name="description" content="How the model learned from real storms, how it was tested, and what it cannot do.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+<header class="bar">
+  <h1><a href="./">Below the Beam</a></h1>
+  <p id="status"></p>
+  <a href="./">Back to the map</a>
+</header>
+<main>
+  <h2>How strong is the rotation radar can't see?</h2>
+  <p>A radar beam climbs as it travels. Far from the radar, even the lowest beam passes a kilometer or more above the ground. A forecaster can see that a storm is rotating up there, but not whether the rotation reaches the ground.</p>
+  <p>This model looks at the whole storm from distant radars, together with the air around it. It then gives the chance of strong rotation about half a kilometer above ground, and the chance of a tornado.</p>
+
+  <h2>It learned from storms seen twice</h2>
+  <p>The project gathered 7,478 real storms. The model on the map learned from 4,430 of them, and the rest set its final weights or tested it. Distant radars saw each storm, and that is what the model gets. A close radar also measured the rotation near the ground, and that is the answer it has to find. No storm was simulated.</p>
+  <figure>
+    <svg id="learn" viewBox="0 0 720 340" role="img" aria-label="Skill rises from 0.07 with 130 storms to 0.12 with 2,130 storms. Rotation aloft alone stays near 0.05."></svg>
+    <figcaption>Skill at telling whether rotation reaches 29 kt, on storms the model had not seen. Zero means no better than always giving the average chance, and 1 is perfect. Bars show 90% ranges. This is the first model, and each step doubled its storms.</figcaption>
+  </figure>
+  <p>The first storms helped most. Going from 1,004 to 2,130 storms added little, so the second model learned from more kinds of storms and from full radar pictures instead.</p>
+  <p>The model on the map does not change. It does not keep training on live storms, because then its live score would not be a fair test.</p>
+
+  <h2>How the training works</h2>
+  <p>Nobody wrote rules into the model. It starts with random numbers and corrects them, one small step at a time:</p>
+  <ol>
+    <li>It sees 16 storm scans and guesses the rotation near the ground.</li>
+    <li>The guesses are compared with what the close radar measured. A confident mistake costs far more than a cautious one.</li>
+    <li>For each of its numbers, the computer works out whether a little more or a little less would have made the error smaller.</li>
+    <li>Every number moves a tiny step that way. Then come the next 16.</li>
+  </ol>
+  <p>The model has two parts that learn in different ways, and a formula that joins them. The example below is one real storm near Enid, Oklahoma, on April 23, 2026. The model never learned from it.</p>
+
+  <h3>Part 1: neural networks look at the pictures</h3>
+  <p>A neural network slides small filters over each radar picture. A filter is a little grid of numbers that lights up when the picture below it matches. The first filters find simple things, such as a border between wind toward the radar and wind away from it. The next ones combine those into shapes. Nobody designs the filters. Training shapes them.</p>
+  <figure>
+    <div class="eyes">
+      <div><img src="data/method/wind.png" width="48" height="48" alt="Wind field of the storm: a patch of green, toward the radar, hooks into red, away from it."><span>Wind: green toward the radar, red away</span></div>
+      <div><img src="data/method/stem.png" width="24" height="24" alt="First step: the response follows the wind border."><span>After step 1</span></div>
+      <div><img src="data/method/block0.png" width="24" height="24" alt="Second step: the response is sharper along the border."><span>After step 2</span></div>
+      <div><img src="data/method/block1.png" width="12" height="12" alt="Third step: the response sits where the wind reverses."><span>After step 3</span></div>
+    </div>
+    <figcaption>The lowest scan of the storm, 1.8 km above ground, and what the network makes of it. White means a strong response. These are 3 of about 100 maps, picked because they respond most in the middle. Other maps respond to other things.</figcaption>
+  </figure>
+  <p>One storm has dozens of such pictures: every height, several scans, up to three radars. A step called attention decides how much each one counts, together with the air around the storm. There are two of these networks, with 475,122 adjustable numbers each. Each one went through all the storms 14 times.</p>
+
+  <h3>Part 2: decision trees ask questions</h3>
+  <p>A decision tree reads measured numbers instead of pictures. It is a short list of yes-or-no questions, and the computer picks the questions that best separate strong storms from weak ones. This is the model's real first tree for the chance of 30 kt or more.</p>
+  <figure>
+    <svg id="tree" viewBox="0 0 760 494" role="img" aria-label="The first decision tree. It asks first whether rotation on the lowest beam is above 25 knots, then about other rotation measurements and the air near the storm. The example storm ends at plus 0.116."></svg>
+    <figcaption>At each box, left means no and right means yes. The white path is the example storm. The number at the end is added to its score.</figcaption>
+  </figure>
+  <p>One tree is a weak forecaster. The next tree is built to fix the errors that are left, and the one after that fixes what remains. After 220 trees the example storm went from 29% to 87%. The model has 9,240 trees for its 14 questions.</p>
+
+  <h3>Part 3: a formula makes the percentages honest</h3>
+  <p>Tornado storms were collected on purpose, so the lessons have far more of them than nature does. That makes the raw chances too high. For the example storm, the networks said 57% for a tornado and the trees said 96%. The last formula was set on the true mix of storms, where about 1 in 570 has a tornado within 30 minutes. It turned the two into 21%. This storm had an EF4 tornado on the ground.</p>
+
+  <h3>Why it doesn't just memorize the storms</h3>
+  <p>A model this size could learn its storms by heart and then fail on every new one. The chart shows how that is caught. With every tree, the error on the storms it learned from keeps falling. On days it never saw, the error stops falling after about 160 trees.</p>
+  <figure>
+    <svg id="stop" viewBox="0 0 720 300" role="img" aria-label="Error on learned storms falls from 0.60 to 0.19 over 800 trees. Error on unseen storms falls from 0.63 to 0.47 after 160 trees, then rises slightly to 0.48."></svg>
+    <figcaption>Average error of the trees for the 30 kt question. Lower is better. The model uses 220 trees.</figcaption>
+  </figure>
+  <p>So the model is always judged on days it never saw. The networks also get storms that are shifted, turned around and partly hidden, so that no picture is ever the same twice. In the archive, each past day is answered by a version of the model that never learned from that day.</p>
+  <p class="paper"><a href="methods.pdf">How the model learns (PDF)</a> explains all of this step by step, with the math.</p>
+
+  <h2>How it did in sealed tests</h2>
+  <p>Test storms were locked away, on days the model never learned from. Each test was opened once.</p>
+  <figure>
+    <svg id="caught" viewBox="0 0 720 190" role="img" aria-label="Share of tornadic storms caught: this model 82%, first model plus STP 76%, lowest-beam rotation plus STP 66%, NOAA rotation flags plus STP 54%."></svg>
+    <figcaption>Share of storms with a tornado within 30 minutes that each method caught, when each flagged 2% of ordinary storms. The test had 1,418 storms, 221 of them tornadic.</figcaption>
+  </figure>
+  <div class="wide"><table>
+    <thead><tr><th scope="col">Test</th><th scope="col">This project</th><th scope="col">Lowest-beam rotation + STP</th><th scope="col">Better?</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Strong rotation near the ground, 793 storms (skill)</th><td>0.150</td><td>0.060</td><td>Yes</td></tr>
+      <tr><th scope="row">Tornado within 30 minutes, 1,418 storms (caught at 2% flagged)</th><td>82%</td><td>66%</td><td>Likely. It just missed the pass mark set in advance.</td></tr>
+      <tr><th scope="row">Tornado, only storms that rotate aloft, 770 storms (ranking, 0.5 is a coin flip)</th><td>0.864</td><td>0.764</td><td>Yes, but this check was not planned in advance.</td></tr>
+      <tr><th scope="row">Tornado, 444 storms in real radar holes</th><td colspan="2">No clear difference</td><td>Not shown</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>How it is doing live</h2>
+  <p id="livetext">The live check has not started yet.</p>
+  <figure id="livefig" hidden>
+    <svg id="scatter" viewBox="0 0 720 420" role="img" aria-label="Live estimates against what the close radar measured"></svg>
+    <figcaption>Each dot is one storm, counted once. A radar 22 to 65 km away measured its rotation, and the model did not see that radar. On the line, the estimate was exactly right. Most live storms are weak, so this mainly shows whether the model raises false alarms.</figcaption>
+  </figure>
+
+  <h2>What it is compared with</h2>
+  <p>The National Weather Service does not use one formula. A forecaster weighs rotation on the lowest beam, debris on radar, the air near the storm, how the storm is changing and what spotters report. Computer tools help, such as NOAA's ProbSevere and automatic rotation detection.</p>
+  <p>Rotation speed on the lowest beam and the significant tornado parameter (STP) are the two published numbers at the center of that work, so together they make a comparison anyone can repeat. It is a stand-in for a simple rule, not for a forecaster. The model has not yet been tested against ProbSevere. On the map, each storm shows ProbSevere's tornado chance beside ours.</p>
+
+  <h2>What it can't do</h2>
+  <ul>
+    <li>It does not replace a closer radar. Within about 70 km of a radar, trust that radar.</li>
+    <li>Above about 3 km, a beam says little about the ground. There the model was not shown to beat the air around the storm alone.</li>
+    <li>Its high tornado chances are too low. In the test it said 17% on average for its highest group, and about 76% of those had a tornado.</li>
+    <li>Rotation of 58 kt or more was too rare to test.</li>
+    <li>A round of answers takes several minutes, so an answer can be 10 minutes old or more. The map moves each marker along the storm's path to where it should be now.</li>
+    <li>It reads at most 24 storms a round, those most likely to rotate first.</li>
+  </ul>
+  <p>Two papers by Renkui Chen, University of Chicago, go into detail: <a href="methods.pdf">how the model learns (PDF)</a>, and <a href="paper.pdf">the data, every test and the misses (PDF)</a>.</p>
+  <p class="note">Research model, not an official warning. For warnings, use <a href="https://www.weather.gov">weather.gov</a>.</p>
+</main>
+<div id="tip" hidden></div>
+<script src="live.js"></script>
+<script src="model.js"></script>
+</body>
+</html>
